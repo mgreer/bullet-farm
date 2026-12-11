@@ -21,7 +21,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 . "$SCRIPTS/lib-test-safety.sh"; test_safety_init "$T"   # throwaway HOME, recording osascript on PATH
 export FACTORY_OWNER_FILE=/nonexistent/gate-owner   # these tests are not about the gate-owner check; the decoy in HOME must not stop them
 
-# ---- stubs: curl records its arguments and answers; security hands out a fake key; claude runs 3 seconds and logs when ----
+# ---- stubs: curl records its arguments and answers; security hands out a fake key; claude logs when it starts and ends, and ends only when the test releases it ----
 mkdir "$T/bin"
 cat > "$T/bin/curl" <<'EOF'
 #!/bin/bash
@@ -40,12 +40,12 @@ cat > "$T/fake-claude" <<'EOF'
 #!/bin/bash
 p=$(printf '%s\n' "$2" | head -n 1)   # the first line of the prompt names the project
 echo "start $p $(date +%s)" >> "$RUNS_LOG"
-sleep 3
+for _ in $(seq 1 600); do [ -e "$RELEASE" ] && break; sleep 0.1; done   # held until the test creates $RELEASE
 echo "end $p $(date +%s)" >> "$RUNS_LOG"
 exit 0
 EOF
 chmod +x "$T/fake-claude"
-export RUNS_LOG="$T/runs.log" CLAUDE_BIN="$T/fake-claude"
+export RELEASE="$T/release" RUNS_LOG="$T/runs.log" CLAUDE_BIN="$T/fake-claude"
 
 # ---- two projects: configs made from the harbor fixture, each with its own repo, issue and prompts ----
 mkproj() {  # mkproj <slug> <Name> <TEAM> <lower team>
@@ -80,23 +80,29 @@ EOF
 G="$T/global"; L="$T/logs"
 drive() { FACTORY_REGISTRY="$T/registry.yaml" FACTORY_GLOBAL_DIR="$G" FACTORY_LOG_DIR="$L" "$SCRIPTS/factory-gate.sh" "$@"; }
 wait_free() { for _ in $(seq 1 150); do [ -d "$G/watcher.lock" ] || return 0; sleep 0.1; done; return 1; }
+wait_started() { for _ in $(seq 1 150); do grep -q "^start $1" "$RUNS_LOG" 2>/dev/null && return 0; sleep 0.1; done; return 1; }
 starts() { grep '^start' "$RUNS_LOG" | awk '{print $2}' | tr '\n' ' '; }
 at() { grep "^$1 $2 " "$RUNS_LOG" | tail -n 1 | awk '{print $3}'; }   # at <start|end> <prompt>: epoch seconds
 
 # ---- tick 1: both have work; the first project (no cursor yet) gets the Mac, the other waits ----
 drive
+wait_started alpha-sweep || echo "(run not started)"
 check "tick 1: the first project in the registry starts a run" bash -c "grep -q '^start alpha-sweep' '$RUNS_LOG'"
 check "tick 1: the other project does not start one while the lock is held" bash -c "! grep -q 'beta-sweep' '$RUNS_LOG'"
 check "tick 1: its issue is queued, with the label and a comment naming the holder" bash -c "grep 'u-beta' '$T/curl-args' | grep -q 'busy with alpha ALP-1'"
 check "tick 1: the comment is on the waiting project's issue only" bash -c "! grep 'u-alpha' '$T/curl-args' | grep -q 'busy with'"
 check "tick 1: the lock is shared, in the global dir" bash -c "jq -e '.project == \"alpha\"' '$G/watcher.lock/meta' >/dev/null"
 check "tick 1: each project has its own state dir" bash -c "[ -f '$G/projects/alpha/last-launch' ] && [ ! -e '$G/projects/beta/last-launch' ]"
+touch "$RELEASE"   # the stubbed run may end now
 wait_free || echo "(lock not released)"
 check "after the run the cursor is on the other project" [ "$(cat "$G/next-project" 2>/dev/null)" = beta ]
 
 # ---- tick 2: the cursor decides: the other project is served, the first one waits ----
 : > "$T/curl-args"
+rm -f "$RELEASE"
 drive
+wait_started beta-sweep || echo "(run not started)"
+touch "$RELEASE"
 wait_free || echo "(lock not released)"
 check "tick 2: the second project is served now" [ "$(starts)" = "alpha-sweep beta-sweep " ]
 check "tick 2: the first project waits and is told who holds the Mac" bash -c "grep 'u-alpha' '$T/curl-args' | grep -q 'busy with beta BET-1'"
