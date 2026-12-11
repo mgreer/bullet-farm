@@ -1,0 +1,33 @@
+name: Release
+
+# Runs only when a version tag (vX.Y.Z) is pushed. The archive is files plus the built page, so it builds on Linux or
+# macOS: ubuntu-latest, or the runner named by the repository variable CI_RUNNER (docs/factory/ci.md).
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build and publish the release
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    permissions:
+      contents: write   # to create the GitHub release; the only job that needs it
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          # Hosted runners only: on a self-hosted one this would upload the user's whole ~/.npm.
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
+          cache-dependency-path: scripts/dashboard/web/package-lock.json
+      - name: Build the archive (checks that the tag matches VERSION, builds the page)
+        run: bash scripts/build-release.sh --tag "$GITHUB_REF_NAME" --out release-out
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release-out/* --title "$GITHUB_REF_NAME" --generate-notes --verify-tag

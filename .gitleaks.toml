@@ -1,0 +1,12 @@
+# gitleaks config: the default rules, plus one allowed value.
+# The sample Sec-WebSocket-Key from RFC 6455 section 1.3 is public and not a secret; the dashboard tests send it.
+# Only this exact value is allowed (not files, not the rule), so any other key is still reported.
+title = "Bullet Farm gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "The public sample Sec-WebSocket-Key from RFC 6455"
+regexTarget = "match"
+regexes = ['''dGhlIHNhbXBsZSBub25jZQ==''']

@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <!-- Always white, for a dark background (README, dark theme). -->
+  <style>svg { color: #fff; }</style>
+
+  <!-- Silo Group -->
+  <g fill="currentColor">
+    <!-- Top Cap -->
+    <rect x="22" y="13" width="6" height="2" rx="1"/>
+    <!-- Dome & Body (with negative-space seam lines) -->
+    <!-- Left Dome Section -->
+    <path d="M13 29 C13 20 19 16 25 16 C28.5 16 30.5 21 31.2 29 Z"/>
+    <!-- Right Dome Section -->
+    <path d="M27.2 16.3 C33 17.5 37 22 37 29 L33.5 29 L33.5 25.5 L31.5 25.5 C30.8 21 29.2 17.5 27.2 16.3 Z"/>
+    <!-- Upper Tier -->
+    <rect x="13" y="30.5" width="18" height="13.5"/>
+    <rect x="32.2" y="30.5" width="1.5" height="13.5"/>
+    <rect x="34.8" y="30.5" width="2.2" height="13.5"/>
+    <!-- Middle Tier -->
+    <rect x="13" y="45.5" width="18" height="13.5"/>
+    <rect x="32.2" y="45.5" width="1.5" height="13.5"/>
+    <rect x="34.8" y="45.5" width="2.2" height="13.5"/>
+    <!-- Lower Tier -->
+    <rect x="13" y="60.5" width="18" height="23.5"/>
+    <rect x="32.2" y="60.5" width="1.5" height="23.5"/>
+    <rect x="34.8" y="60.5" width="2.2" height="23.5"/>
+    <!-- Silo Base Footing -->
+    <rect x="10.5" y="84" width="29" height="2.2" rx="0.5"/>
+    <!-- External Curved Pipe & Ladder Rungs -->
+    <path d="M28 14.5 C35.5 15.5 39 20.5 39 29 L39 78 L37.8 78 L37.8 29 C37.8 21.5 34.5 16.7 28 15.7 Z"/>
+    <rect x="36.5" y="40" width="2" height="1"/>
+    <rect x="36.5" y="47" width="2" height="1"/>
+    <rect x="36.5" y="54" width="2" height="1"/>
+    <rect x="36.5" y="61" width="2" height="1"/>
+    <rect x="36.5" y="68" width="2" height="1"/>
+    <rect x="36.5" y="75" width="2" height="1"/>
+  </g>
+  <!-- Reusable Bullet Definition -->
+  <defs>
+    <g id="bullet" fill="currentColor">
+      <!-- Bullet Tip -->
+      <path d="M6.5 0 C9.5 4.5 11.2 10.5 11.2 15.5 L1.8 15.5 C1.8 10.5 3.5 4.5 6.5 0 Z"/>
+      <!-- Casing Neck, Shoulder, Body & Rim -->
+      <path d="M2 17 L11 17 L11 22.5 L13 26.5 L13 45 L11.8 46.2 L11.8 47.5 L13 47.5 L13 49.5 L0 49.5 L0 47.5 L1.2 47.5 L1.2 46.2 L0 45 L0 26.5 L2 22.5 Z"/>
+    </g>
+  </defs>
+  <!-- Three Bullets Placed Side-by-Side -->
+  <use href="#bullet" x="43" y="36.7"/>
+  <use href="#bullet" x="59.5" y="36.7"/>
+  <use href="#bullet" x="76" y="36.7"/>
+</svg>

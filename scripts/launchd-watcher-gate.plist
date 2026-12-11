@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Template: install-watcher-gate.sh fills in the double-underscore placeholders and installs it to ~/Library/LaunchAgents/. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>__LABEL__</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>__DEST__/factory-gate.sh</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>__INTERVAL__</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <!-- The gate starts a Claude run in the background and exits; don't let launchd kill it. -->
+  <key>AbandonProcessGroup</key>
+  <true/>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__PATH__</string>
+    <!-- Where the gate finds its state and logs before it has read a config. The factory dir belongs to no project. A gate
+         installed for one project before BUL-41 also keeps that project's repo and prefix variables (next line). -->
+    <key>FACTORY_STATE_DIR</key>
+    <string>__STATE_DIR__</string>
+    <key>FACTORY_LOG_DIR</key>
+    <string>__LOG_DIR__</string>
+__GATE_ENV__
+  </dict>
+  <key>StandardOutPath</key>
+  <string>__LOG_DIR__/launchd.log</string>
+  <key>StandardErrorPath</key>
+  <string>__LOG_DIR__/launchd.log</string>
+</dict>
+</plist>

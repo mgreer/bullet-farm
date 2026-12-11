@@ -1,0 +1,19 @@
+# Which model each factory role uses. Read by scripts/watcher-gate.sh on every tick.
+# Local override (not in git, takes precedence, merged key by key):
+#   <the project's state folder>/models.local.yaml   (default: ~/Library/Application Support/bullet-farm/projects/<slug>/)
+# See docs/factory/models.md. Keep the `profiles` key: a role can point at another endpoint there.
+# Defaults: every role on one model, no effort flag.
+profiles:
+  direct: { base_url: null }   # Anthropic direct (subscription or API key)
+roles:
+  orchestrator: { model: claude-sonnet-5-5, profile: direct }   # the watcher, finish and upkeep runs; optional `effort: low|medium|high|xhigh|max` becomes --effort
+  implementer:  { model: claude-sonnet-5-5, profile: direct }
+  reviewer:     { model: claude-sonnet-5-5, profile: direct }
+  ui_reviewer:  { model: claude-sonnet-5-5, profile: direct }   # judges screenshots of a UI change (ui_review.enabled in factory.yaml); pick a model for vision and taste, effort is ignored for subagents
+  verifier:     { model: claude-sonnet-5-5, profile: direct }
+  planner:      { model: claude-sonnet-5-5, profile: direct }
+  upkeep:       { model: claude-sonnet-5-5, profile: direct }
+  finish:       { model: claude-sonnet-5-5, profile: direct }
+# by_size:                     # optional override of a role by the issue's size label (S / M / L)
+#   S: { implementer: { model: claude-haiku-5-5 } }
+#   L: { implementer: { model: claude-opus-5-5 } }

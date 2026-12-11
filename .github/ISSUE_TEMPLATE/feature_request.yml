@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a change or an addition
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The owner reads GitHub issues and copies accepted ones into the private tracker the factory works from. Open an issue before a large pull request, so you do not build something that will not be merged.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that is hard or impossible today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: The behaviour you want, and any alternatives you considered.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Fit
+      description: Optional. Bullet Farm is small and opinionated (macOS, Linear, Claude Code); say where you think this fits.
