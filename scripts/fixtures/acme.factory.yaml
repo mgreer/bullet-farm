@@ -1,0 +1,151 @@
+# factory.yaml for Acme. Read by scripts/factory-config.sh: the gate, installers, sync scripts,
+# linear-write.sh and the hooks take every project value from here. Keys: docs/factory/config.schema.md.
+project:
+  name: Acme
+  slug: acme
+  repo_path: /srv/acme/checkout
+  github: example/acme
+  default_branch: main
+  branch_prefix: dev/acm-
+  rules_file: CLAUDE.md
+  context_docs: [docs/spec.md, docs/architecture.md]
+  pr_template: .github/pull_request_template.md
+  issue_template: docs/issue-template.md
+
+tracker:
+  kind: linear
+  api_url: https://api.linear.app/graphql
+  workspace_name: Acme
+  workspace_url: https://linear.app/example-workspace
+  team_key: ACM
+  key_keychain_service: acme-linear
+  app_keychain_service: acme-linear-app
+  app_name: Acme Factory
+  bot_prefix: "🤖"
+  claim_text: Claimed
+  projects: [Acme]
+  statuses:
+    spec: Spec
+    ready_to_implement: Ready to implement
+    in_progress: In Progress
+    in_review: In Review
+    ready: Ready
+    needs_action: Needs action
+    done: Done
+  labels:
+    watcher: watcher
+    queued: queued
+    needs_human: needs-human
+    agent_question: agent-question
+    parallel_safe: parallel-safe
+    agent_prefix: "agent:"
+    agent_roles: [implementer, reviewer, verifier, upkeep]
+    area_group: area
+    size_group: size
+
+people:
+  owner:
+    name: Alex Example
+    short_name: Alex
+
+workspace:
+  root: .claude/worktrees
+  hooks:                       # new capability; none today
+    after_create:
+      cmd: pnpm install --frozen-lockfile
+      timeout_seconds: 300
+
+commands:
+  env: "source ~/.nvm/nvm.sh && nvm use 24"
+  install: ["pnpm install", "cd ingest && uv sync"]
+  packages:
+    - name: web
+      match: '^web/.*\.(ts|tsx|js|jsx|json|css)$|^pnpm-lock\.yaml$'
+      test: pnpm test
+      lint: pnpm lint
+      typecheck: pnpm typecheck
+      build: pnpm build
+      e2e: pnpm --filter web test:e2e
+    - name: ingest
+      dir: ingest
+      match: '^ingest/.*\.py$|^ingest/(pyproject\.toml|uv\.lock)$'
+      test: uv run pytest
+      lint: uv run ruff check . && uv run ruff format --check .
+      typecheck: uv run mypy
+  dev:
+    cmd: pnpm dev
+    port: 5173
+    parallel_ports: [5201, 5202, 5203]
+  formatters:
+    - match: '\.py$'
+      cmd: uv run --quiet ruff format
+      check: uv run --quiet ruff check --fix --unfixable F401   # errors go back to the agent
+    - match: '^web/.*\.(ts|tsx|js|jsx)$'
+      cmd: node_modules/.bin/eslint --fix
+
+areas: [web, ingest, db, infra, factory]
+
+sizes:
+  caps_minutes: {S: 45, M: 90, L: 150}
+  default_cap_minutes: 150
+  max_run_cap_minutes: 240
+
+limits:
+  tick_seconds: 120
+  max_issues_per_run: 3
+  stale_claim_seconds: 10800
+  relaunch_same_seconds: 3600
+  idle_kill_seconds: 1200
+  kill_grace_seconds: 5
+  upkeep_cap_minutes: 150
+  new_lock_grace_seconds: 600
+  orphan_grace_seconds: 600
+  backoff_default_seconds: 1800
+  backoff_max_reset_seconds: 21600
+  usage_limit_pattern: "spend limit|usage limit|rate limit"
+  max_finish_attempts: 2
+  max_upkeep_attempts: 2
+  max_upkeep_prs: 3
+  write_error_log_seconds: 3600
+  state_file_max_records: 200
+  gate_log_max_lines: 4000
+  gate_log_keep_lines: 2000
+  run_log_retention_days: 14
+  run_log_keep_count: 50
+  build_minutes: 60
+  review_fix_minutes: 45
+  review_rounds: 2
+  ci_wait_minutes: 10
+  tracker_read_timeout_seconds: 20
+  tracker_write_timeout_seconds: 30
+  git_net_low_speed_seconds: 30   # git fetch aborts after this long below 1000 B/s
+  tracker_page_size: 50
+
+ci:
+  required_check: CI OK
+  ready_red_conclusions: [FAILURE, TIMED_OUT, CANCELLED, STARTUP_FAILURE, ACTION_REQUIRED]
+  upkeep_failed_conclusions: [FAILURE, TIMED_OUT, STARTUP_FAILURE]
+
+paths:
+  state_dir: "~/Library/Application Support/acme"
+  log_dir: "~/Library/Logs/acme-watcher"
+  claude_bin: "~/.local/bin/claude"
+  launchd_prefix: com.acme
+  launchd_path: "~/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+board:
+  interval_seconds: 60
+  done_days: 7
+  stale_gate_seconds: 300
+
+notify:
+  enabled: true
+  title: Acme watcher
+
+prompts:
+  dir: factory/prompts          # templates; the gate renders them for each run
+  sweep: sweep-task.md
+  finish: finish-task.md
+  upkeep: upkeep-task.md
+
+# models: reserved for the models/gateway issue

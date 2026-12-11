@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Template: install-board-sync.sh fills in the double-underscore placeholders from factory.yaml and installs it to ~/Library/LaunchAgents/. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>__LABEL__</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>__DEST__/sync-board.sh</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>__INTERVAL__</integer>
+  <!-- RunAtLoad also runs it after login/reboot. -->
+  <key>RunAtLoad</key>
+  <true/>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__PATH__</string>
+    <key>FACTORY_REPO</key>
+    <string>__REPO__</string>
+    <key>FACTORY_STATE_DIR</key>
+    <string>__STATE_DIR__</string>
+    <key>FACTORY_GLOBAL_DIR</key>
+    <string>__GLOBAL_DIR__</string>
+    <key>FACTORY_ENV_PREFIX</key>
+    <string>__ENV_PREFIX__</string>
+__CONFIG_ENV__
+    <!-- sync-board.sh trims this log to its last 200 lines. -->
+    <key>BOARD_SYNC_LOG</key>
+    <string>__LOG_DIR__/board-sync.log</string>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>__LOG_DIR__/board-sync.log</string>
+  <key>StandardErrorPath</key>
+  <string>__LOG_DIR__/board-sync.log</string>
+</dict>
+</plist>

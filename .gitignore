@@ -1,0 +1,9 @@
+/factory.yaml
+.DS_Store
+!factory.example.yaml
+.claude/worktrees/
+__pycache__/
+*.pyc
+node_modules/
+scripts/dashboard/dist/
+.hygiene-private-terms

@@ -1,0 +1,199 @@
+# Example factory.yaml for a small app called Demo. Read by scripts/factory-config.sh: the gate, installers, sync scripts,
+# linear-write.sh and the hooks take every project value from here. Keys: docs/factory/config.schema.md.
+project:
+  name: Demo
+  slug: demo
+  repo_path: ~/code/demo
+  github: owner/demo
+  default_branch: main
+  branch_prefix: dev/dmo-
+  rules_file: CLAUDE.md
+  context_docs: [README.md]
+  pr_template: .github/pull_request_template.md
+  issue_template: docs/issue-template.md
+
+tracker:
+  kind: linear
+  api_url: https://api.linear.app/graphql
+  workspace_name: Demo
+  workspace_url: https://linear.app/your-workspace
+  team_key: DMO
+  key_keychain_service: demo-linear      # optional personal key (older installs; also lets factory init create statuses and labels)
+  app_keychain_service: demo-linear-app  # the app token; the item "<this>-client" holds <client id>:<client secret> (the one credential to store)
+  app_name: Demo Factory
+  bot_prefix: "🤖"
+  claim_text: Claimed
+  projects: [Demo]
+  statuses:
+    spec: Spec
+    ready_to_implement: Ready to implement
+    in_progress: In Progress
+    in_review: In Review
+    ready: Ready
+    needs_action: Needs action
+    done: Done
+  labels:
+    watcher: watcher
+    queued: queued
+    needs_human: needs-human
+    agent_question: agent-question
+    parallel_safe: parallel-safe
+    agent_prefix: "agent:"
+    agent_roles: [implementer, reviewer, verifier, upkeep]
+    area_group: area
+    size_group: size
+    auto_pickup: auto-pickup        # owner-only override labels for the gate's automation; a no- label always wins
+    no_auto_pickup: no-auto-pickup
+    auto_merge: auto-merge
+    no_auto_merge: no-auto-merge
+
+people:
+  owner:
+    name: Pat Doe
+    short_name: Pat
+
+workspace:
+  root: .claude/worktrees
+  hooks:                       # optional; run in each new worktree
+    after_create:
+      cmd: npm ci
+      timeout_seconds: 300         # default 300
+    before_run:                # each of the four hooks takes cmd and timeout_seconds
+      cmd: npm ci --prefer-offline
+      timeout_seconds: 120
+    after_run:
+      cmd: "true"
+      timeout_seconds: 60
+    before_remove:
+      cmd: "true"
+      timeout_seconds: 60
+
+commands:
+  env: ""                      # a prefix run before every command, for example "source ~/.nvm/nvm.sh && nvm use 24"
+  install: ["npm ci"]
+  packages:
+    - name: app
+      dir: .                   # optional, default .
+      match: '^(src|test)/.*\.(ts|tsx|js|jsx|json|css)$|^package(-lock)?\.json$'
+      test: npm test
+      lint: npm run lint
+      typecheck: npm run typecheck
+      build: npm run build
+      e2e: npm run e2e         # optional
+  dev:
+    cmd: npm run dev
+    port: 5173
+    parallel_ports: [5201, 5202, 5203]
+  formatters:
+    - match: '\.(ts|tsx|js|jsx)$'
+      cmd: node_modules/.bin/eslint --fix
+      check: node_modules/.bin/eslint   # optional: runs after cmd; if it fails the edit is blocked and the agent sees its output
+
+areas: [app, docs, infra]
+
+sizes:
+  caps_minutes: {S: 45, M: 90, L: 150}
+  default_cap_minutes: 150
+  max_run_cap_minutes: 240
+
+limits:
+  tick_seconds: 120
+  max_issues_per_run: 3
+  stale_claim_seconds: 10800
+  relaunch_same_seconds: 3600
+  idle_kill_seconds: 1200
+  kill_grace_seconds: 5
+  upkeep_cap_minutes: 150
+  new_lock_grace_seconds: 600
+  orphan_grace_seconds: 600
+  backoff_default_seconds: 1800
+  backoff_max_reset_seconds: 21600
+  usage_limit_pattern: "spend limit|usage limit|rate limit"
+  max_finish_attempts: 2
+  max_upkeep_attempts: 2
+  max_upkeep_prs: 3
+  write_error_log_seconds: 3600
+  park_max_attempts: 3         # failed park writes per issue before the gate stops, notifies once
+  park_pause_seconds: 3600     # how long it then stops retrying that issue
+  state_file_max_records: 200
+  gate_log_max_lines: 4000
+  gate_log_keep_lines: 2000
+  run_log_retention_days: 14
+  run_log_keep_count: 50
+  build_minutes: 60
+  review_fix_minutes: 45
+  review_rounds: 2
+  ci_wait_minutes: 10
+  tracker_read_timeout_seconds: 20
+  tracker_write_timeout_seconds: 30
+  git_net_low_speed_seconds: 30   # git fetch aborts after this long below 1000 B/s
+  tracker_page_size: 50
+  net_call_timeout_seconds: 30     # hard limit on each gate gh / git ls-remote call
+  sleep_gap_seconds: 600           # a longer gap between gate ticks is logged as a sleep
+  keep_awake_during_run: true      # run under caffeinate -i (idle sleep only)
+
+# Automation by the gate (no Claude run). Both switches are off by default; the labels above override them per issue.
+# An auto- label also lifts the limits (sizes, max_per_day, max_changed_lines), never a safety condition.
+automation:
+  pickup:                        # Spec -> Ready to implement
+    enabled: false
+    sizes: [S, M]                # limit
+    require_sections: [Spec, Acceptance criteria]   # each present and not empty; Acceptance criteria needs a filled checkbox
+    quiet_minutes: 30            # no change to the issue for this long
+    max_per_day: 3               # limit
+  merge:                         # Ready -> merged
+    enabled: false
+    sizes: [S, M]                # limit
+    wait_minutes: 30             # time in Ready before the merge
+    max_changed_lines: 400       # limit
+    protected_paths: []          # added to the fixed list: factory.yaml, factory-models.yaml, .github/, .claude/, prompts.dir
+                                 # example: keep migrations for the owner: [db/migrations]
+    skip_patterns: []            # extended regexes added to the built-in skipped-test patterns (.skip(, .only(, pytest.mark.skip ...), checked in test files
+    method: squash               # squash | merge | rebase
+
+ci:
+  required_check: CI OK
+  ready_red_conclusions: [FAILURE, TIMED_OUT, CANCELLED, STARTUP_FAILURE, ACTION_REQUIRED]
+  upkeep_failed_conclusions: [FAILURE, TIMED_OUT, STARTUP_FAILURE]
+
+paths:
+  state_dir: "~/Library/Application Support/bullet-farm/projects/demo"
+  log_dir: "~/Library/Logs/demo-watcher"
+  claude_bin: "~/.local/bin/claude"
+  launchd_prefix: com.demo
+  launchd_path: "~/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+board:
+  interval_seconds: 60
+  done_days: 7
+  stale_gate_seconds: 300
+
+notify:
+  enabled: true
+  title: Demo watcher
+  # command: ~/bin/notify.sh    # optional: gets the title and the message as $1 and $2; default is a macOS notification
+
+# The dashboard: one per Mac. These two are read from the registry's `global:` block when there is a registry,
+# else from here. install-watcher-gate.sh installs it unless enabled is false.
+dashboard:
+  enabled: true
+  port: 27272
+  # tailscale_host: my-mac.tailnet-name.ts.net   # optional, needs tailscale_login too: see docs/factory/dashboard.md
+  # tailscale_login: me@example.com
+
+# Optional UI review: a separate agent judges screenshots of a user-visible change (look, states, clarity,
+# visible accessibility). Off by default. Its model is the `ui_reviewer` role in factory-models.yaml.
+ui_review:
+  enabled: false
+  max_screenshots: 4        # screenshots it may read; each costs input tokens, so this is the main cost knob
+  max_image_width: 1280     # px; screenshots are resized to this before it sees them
+  max_findings: 6           # cap on its report
+  design_docs: []           # repo paths with design rules it should read, for example [docs/design.md]
+  blocking: false           # true: its blocking findings go into the fix round; false: everything is advisory
+
+prompts:
+  dir: factory/prompts          # templates; the gate renders them for each run
+  sweep: sweep-task.md
+  finish: finish-task.md
+  upkeep: upkeep-task.md
+

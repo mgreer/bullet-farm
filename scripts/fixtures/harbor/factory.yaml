@@ -1,0 +1,63 @@
+# Second fixture project: nothing here matches the Acme example values, so the tests that load it prove
+# the scripts hold no project-specific value. Different team key, branch prefix, status and label names,
+# owner, state and log dirs, prompt files, launchd prefix and intervals.
+project:
+  name: HarborWatch
+  slug: harborwatch
+  repo_path: /srv/harbor/checkout
+  github: jdoe/harborwatch
+  default_branch: trunk
+  branch_prefix: jdoe/hbr-
+  rules_file: RULES.md
+
+tracker:
+  kind: linear
+  api_url: https://tracker.example.test/graphql
+  team_key: HBR
+  bot_prefix: "[bot]"
+  claim_text: Picked up
+  statuses:
+    spec: Draft
+    ready_to_implement: Approved
+    in_progress: Doing
+    in_review: Review
+    ready: Mergeable
+    needs_action: Blocked
+    done: Shipped
+  labels:
+    watcher: bot-active
+    queued: waiting
+    needs_human: human-only
+    agent_question: asked
+    parallel_safe: independent
+    agent_prefix: "who:"
+
+people:
+  owner:
+    name: Jane Doe
+    short_name: Jane
+
+limits:
+  tick_seconds: 90
+  tracker_page_size: 25
+
+board:
+  interval_seconds: 45
+  done_days: 3
+
+ci:
+  required_check: Harbor CI
+
+paths:
+  state_dir: "~/.harbor/state"
+  log_dir: "~/.harbor/logs"
+  launchd_prefix: test.harbor
+
+notify:
+  title: Harbor bot
+
+prompts:
+  dir: ops/prompts
+  sweep: sweep.md
+  finish: finish.md
+  upkeep: upkeep.md

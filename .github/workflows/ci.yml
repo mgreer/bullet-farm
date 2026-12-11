@@ -1,0 +1,163 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Every job runs on the runner named by the repository variable CI_RUNNER (for example self-hosted), and on the
+# GitHub-hosted runner after the || when the variable is unset (docs/factory/ci.md).
+
+# A new push to a pull request cancels the run before it. A push to main is never cancelled: its group is the commit, so
+# every merged commit is tested (docs/factory/ci.md).
+concurrency:
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Changes
+    # Says which areas a pull request touches, so a job it does not need is skipped (a skipped job counts as passed in CI OK).
+    # Not on.paths: a workflow skipped that way never reports CI OK, and branch protection would wait on it forever.
+    # A push to main runs everything.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    outputs:
+      shell: ${{ steps.areas.outputs.shell }}
+      web: ${{ steps.areas.outputs.web }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The checkout of a pull request is a merge commit whose first parent is the base branch: HEAD^1..HEAD is the PR's diff.
+          fetch-depth: 2
+      - name: List the areas the change touches
+        id: areas
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "shell=true" >> "$GITHUB_OUTPUT"; echo "web=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          files=$(git diff --name-only HEAD^1 HEAD)
+          echo "$files"
+          # Shell tests: skipped when only root-level *.md files, docs/** or .github/ISSUE_TEMPLATE/** changed. Prompt
+          # templates (factory/**/*.md) and agent files (.claude/**/*.md) are code: the tests render and read them.
+          shell=false
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              */*.md) case "$f" in docs/*|.github/ISSUE_TEMPLATE/*) ;; *) shell=true ;; esac ;;
+              *.md|docs/*|.github/ISSUE_TEMPLATE/*) ;;
+              *) shell=true ;;
+            esac
+          done <<< "$files"
+          # Dashboard page: its own sources, and this workflow.
+          web=false
+          grep -qE '^(scripts/dashboard/web/|\.github/workflows/ci\.yml$)' <<< "$files" && web=true
+          echo "shell=$shell" >> "$GITHUB_OUTPUT"; echo "web=$web" >> "$GITHUB_OUTPUT"
+
+  shell-tests:
+    name: Shell tests
+    needs: changes
+    if: needs.changes.outputs.shell == 'true'
+    # The scripts use macOS tools (security, BSD date/sed), so this job needs a Mac: CI_RUNNER must name a macOS runner.
+    # Hosted macOS minutes bill at 10x, so keep every job that can run on Linux off macos-latest.
+    runs-on: ${{ vars.CI_RUNNER || 'macos-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install yq and jq if missing
+        run: |
+          for tool in yq jq; do
+            command -v "$tool" >/dev/null || brew install "$tool"
+          done
+      - uses: astral-sh/setup-uv@v7
+        with:
+          # enable-cache stays at its default: hosted runners only. On a self-hosted runner it would prune and upload
+          # the user's own uv cache.
+          cache-dependency-glob: scripts/factory-dashboard.py
+      - name: Install the pinned Python (.python-version)
+        run: uv python install
+      - name: Install the dashboard's dependencies (websockets, from its inline script metadata)
+        # Done here so that a download problem fails this step, not a test, and the tests find the package in uv's cache.
+        run: uv run --script scripts/factory-dashboard.py --help
+      - name: Run scripts/test-*.sh on a Mac with a gate installed
+        # HOME holds a gate-owner file for another folder and a recording osascript is first on PATH; the run fails if
+        # a test fails, calls osascript or writes to $HOME/.factory/logs.
+        env:
+          # A self-hosted Mac also runs other work, so run fewer files at once there. Empty means the script's default.
+          FACTORY_TEST_JOBS: ${{ runner.environment == 'self-hosted' && '4' || '' }}
+        run: bash scripts/run-shell-tests.sh
+
+  python-tests:
+    name: Hook tests
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Install the pinned Python (.python-version)
+        run: uv python install
+      - name: Run the hook unit tests
+        run: uv run python -m unittest discover -s .claude/hooks
+
+  hygiene:
+    name: Hygiene check
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the engine names no project-specific term
+        run: bash scripts/check-hygiene.sh
+
+  frontend:
+    name: Dashboard page
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    # The dashboard page (scripts/dashboard/web): type check, component tests and the production build. Only this job
+    # does that: the shell tests never download npm packages or build the page.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: scripts/dashboard/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          # Hosted runners only: on a self-hosted one this would upload the user's whole ~/.npm.
+          cache: ${{ runner.environment == 'github-hosted' && 'npm' || '' }}
+          cache-dependency-path: scripts/dashboard/web/package-lock.json
+      - name: Install from the lock file, without install scripts
+        run: npm ci --ignore-scripts
+      - name: Type check
+        run: npm run typecheck
+      - name: Component tests
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  # The one check to require in branch protection: it passes only when every job above passed.
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs: [changes, shell-tests, python-tests, hygiene, frontend]
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to have succeeded or been skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS"
+          # Fail unless every job in needs succeeded or was skipped (the changes did not need it), whatever jobs get added
+          # later: failure and cancelled fail. A skipped job is trusted only because the changes job passed.
+          bad=$(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | .key')
+          if [ -n "$bad" ]; then
+            echo "::error::not successful: $bad"
+            exit 1
+          fi

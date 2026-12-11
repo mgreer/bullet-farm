@@ -1,0 +1,32 @@
+#!/bin/bash
+# factory: the Bullet Farm command.
+#   factory init   [options]   set a project up on this Mac (see scripts/factory-init.sh)
+#   factory doctor [options]   check that a project's setup is healthy (see scripts/factory-doctor.sh)
+#   factory setup  [options]   open the dashboard's setup page, installing the dashboard first (see scripts/factory-setup.sh)
+#   factory upgrade [options]  after pulling a new version: migrate, reinstall, update projects, doctor (see scripts/factory-upgrade.sh)
+# This file is at factory/bin/factory in the folder where you cloned Bullet Farm ($BF_HOME in the docs). Run it by that
+# path. To type just `factory`, add its folder to your PATH (optional):
+#   export PATH="$BF_HOME/factory/bin:$PATH"
+set -uo pipefail
+SELF="$0"
+# follow symlinks so the clone is found when the command is linked into a bin dir
+while [ -L "$SELF" ]; do
+  LINK="$(readlink "$SELF")"
+  case "$LINK" in /*) SELF="$LINK" ;; *) SELF="$(dirname "$SELF")/$LINK" ;; esac
+done
+ENGINE="$(cd "$(dirname "$SELF")/../.." && pwd)"
+case "${1:-}" in
+  init)   shift; exec /bin/bash "$ENGINE/scripts/factory-init.sh" "$@" ;;
+  doctor) shift; exec /bin/bash "$ENGINE/scripts/factory-doctor.sh" "$@" ;;
+  setup)  shift; exec /bin/bash "$ENGINE/scripts/factory-setup.sh" "$@" ;;
+  upgrade) shift; exec /bin/bash "$ENGINE/scripts/factory-upgrade.sh" "$@" ;;
+  -h|--help|help|"")
+    BIN="$(printf '%q' "$ENGINE/factory/bin/factory")"
+    printf 'factory: the Bullet Farm command. Run it by its full path:\n'
+    printf '  %s init   [options]   set a project up on this Mac\n' "$BIN"
+    printf '  %s doctor [options]   check that a project'"'"'s setup is healthy\n' "$BIN"
+    printf '  %s setup  [options]   open the dashboard setup page (installs the dashboard if needed): add a project in the browser\n' "$BIN"
+    printf '  %s upgrade [options]  after pulling a new version: migrate configs, reinstall, update projects, run the doctor\n' "$BIN"
+    [ -n "${1:-}" ] || exit 2; exit 0 ;;
+  *) echo "factory: unknown command '$1' (try: $(printf '%q' "$ENGINE/factory/bin/factory") init, setup, doctor, upgrade)" >&2; exit 2 ;;
+esac
