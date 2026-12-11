@@ -118,3 +118,5 @@ The workflow cannot set branch protection. A repository admin does this once, af
 5. Save.
 
 Check it with a PR that breaks a test: the merge button must stay blocked until CI OK is green.
+
+<!-- throwaway: checking that CI OK runs on a pull request; this change is never merged -->
