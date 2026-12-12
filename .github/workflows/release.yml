@@ -31,3 +31,49 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" release-out/* --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+
+  tap-pr:
+    name: Open a pull request on the Homebrew tap
+    needs: release
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read   # the job's own token only reads this repository; TAP_TOKEN does the writing, on the tap only
+    env:
+      TAP_REPO: mgreer/homebrew-bullet-farm
+      TAP_TOKEN: ${{ secrets.TAP_TOKEN }}   # only a tag-push run can read it: this workflow has no pull request trigger
+    steps:
+      - name: Skip when TAP_TOKEN is not set (a fork, or anyone else who runs this workflow)
+        if: env.TAP_TOKEN == ''
+        run: echo "::notice::TAP_TOKEN is not set, so no pull request is opened on the Homebrew tap."
+      - uses: actions/checkout@v7
+        if: env.TAP_TOKEN != ''
+      - name: Open the pull request
+        if: env.TAP_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          # The checksum the release built, read from the published release: "<sha256>  <file>".
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern "bullet-farm-$version.tar.gz.sha256" --dir sha-out
+          sha=$(awk '{print $1; exit}' "sha-out/bullet-farm-$version.tar.gz.sha256")
+          # The token goes in the environment only: the clone's remote URL carries no credentials.
+          GH_TOKEN="$TAP_TOKEN" gh repo clone "$TAP_REPO" tap -- --depth 1
+          bash scripts/update-formula.sh tap/Formula/bullet-farm.rb "$version" "$sha"
+          cd tap
+          if git diff --quiet; then echo "::notice::The formula already has $version."; exit 0; fi
+          branch="bullet-farm-$version"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit -am "bullet-farm $version"
+          export GH_TOKEN="$TAP_TOKEN"
+          # Safe to re-run: the branch may exist from an earlier partial run, so replace only that branch (never main).
+          git -c credential.helper= -c credential.helper='!gh auth git-credential' \
+            push --force-with-lease origin "$branch"
+          if [ -n "$(gh pr list --repo "$TAP_REPO" --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            echo "::notice::A pull request for $branch is already open."; exit 0
+          fi
+          gh pr create --repo "$TAP_REPO" --head "$branch" --base main --title "bullet-farm $version" \
+            --body "Release [$GITHUB_REF_NAME](https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME): new url and sha256, opened by the release workflow."
