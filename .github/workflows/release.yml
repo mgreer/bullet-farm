@@ -31,3 +31,42 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" release-out/* --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+
+  tap-pr:
+    name: Open a pull request on the Homebrew tap
+    needs: release
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read   # the job's own token only reads this repository; TAP_TOKEN does the writing, on the tap only
+    env:
+      TAP_REPO: mgreer/homebrew-bullet-farm
+      TAP_TOKEN: ${{ secrets.TAP_TOKEN }}   # only a tag-push run can read it: this workflow has no pull request trigger
+    steps:
+      - name: Skip when TAP_TOKEN is not set (a fork, or anyone else who runs this workflow)
+        if: env.TAP_TOKEN == ''
+        run: echo "::notice::TAP_TOKEN is not set, so no pull request is opened on the Homebrew tap."
+      - uses: actions/checkout@v7
+        if: env.TAP_TOKEN != ''
+      - name: Open the pull request
+        if: env.TAP_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          # The checksum the release built, read from the published release: "<sha256>  <file>".
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern "bullet-farm-$version.tar.gz.sha256" --dir sha-out
+          sha=$(awk '{print $1; exit}' "sha-out/bullet-farm-$version.tar.gz.sha256")
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/${TAP_REPO}.git" tap
+          bash scripts/update-formula.sh tap/Formula/bullet-farm.rb "$version" "$sha"
+          cd tap
+          if git diff --quiet; then echo "::notice::The formula already has $version."; exit 0; fi
+          branch="bullet-farm-$version"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit -am "bullet-farm $version"
+          git push origin "$branch"   # a branch, never the tap's main
+          GH_TOKEN="$TAP_TOKEN" gh pr create --repo "$TAP_REPO" --head "$branch" --base main --title "bullet-farm $version" \
+            --body "Release [$GITHUB_REF_NAME](https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME): new url and sha256, opened by the release workflow."
