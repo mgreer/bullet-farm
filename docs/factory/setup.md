@@ -50,7 +50,9 @@ The app user must be able to see your owner user (`people.owner.name`), which `f
 
 ## Where Bullet Farm is (`BF_HOME`)
 
-`BF_HOME` is the folder where you cloned Bullet Farm. Set it once in your shell profile (`~/.zprofile` for zsh), with your own folder, then open a new terminal:
+With Homebrew (`brew install mgreer/bullet-farm/bullet-farm`) you can type `factory` and need no `BF_HOME`. For the guides' `"$BF_HOME/..."` commands, use `export BF_HOME="$(brew --prefix)/opt/bullet-farm/libexec"`.
+
+Otherwise `BF_HOME` is the folder where you cloned Bullet Farm (see [CONTRIBUTING.md](../../CONTRIBUTING.md#set-up)). Set it once in your shell profile (`~/.zprofile` for zsh), with your own folder, then open a new terminal:
 
 ```bash
 export BF_HOME="<folder where you cloned Bullet Farm>"
@@ -66,7 +68,7 @@ export PATH="$BF_HOME/factory/bin:$PATH"
 
 ## Two ways to run Bullet Farm: a release or a clone
 
-Bullet Farm runs in one of two modes. Both give the same commands; they differ in where the engine files come from.
+Bullet Farm runs in one of two modes. Homebrew installs a release (see [Homebrew](#homebrew-install-upgrade-and-uninstall)). Both give the same commands; they differ in where the engine files come from.
 
 | | Release (for users) | Clone (for contributors) |
 |---|---|---|
@@ -102,9 +104,36 @@ Switching an existing clone install to a release is a manual step: unpack a rele
 
 Releases are built by `scripts/build-release.sh` and published by `.github/workflows/release.yml` when a version tag (`vX.Y.Z`, equal to the `VERSION` file) is pushed (`docs/factory/ci.md`).
 
+## Homebrew: install, upgrade and uninstall
+
+Homebrew is the easiest way to get a release (release mode, above):
+
+```bash
+brew install mgreer/bullet-farm/bullet-farm
+factory setup
+```
+
+It puts `factory` on your PATH and installs `gh`, `git`, `jq`, `uv` and `yq`; it does not install Claude Code. `BF_HOME` is `$(brew --prefix)/opt/bullet-farm/libexec`; typing `factory` needs no `BF_HOME`. In release mode the installers need `--project <path>`.
+
+**Upgrade:** run both. The installed jobs keep running the old scripts until `factory upgrade`; `factory doctor` reports it.
+
+```bash
+brew upgrade bullet-farm
+factory upgrade
+```
+
+**Uninstall:** remove the launchd jobs first, then the package. With `BF_HOME` set as above, run each installer with `--uninstall` and, in release mode, `--project`:
+
+```bash
+"$BF_HOME/scripts/install-watcher-gate.sh" --uninstall --project <path to your project's checkout>
+"$BF_HOME/scripts/install-board-sync.sh" --uninstall --project <path to your project's checkout>
+"$BF_HOME/scripts/install-dashboard.sh" --uninstall --project <path to your project's checkout>
+brew uninstall bullet-farm
+```
+
 ## Quick start in the browser: `factory setup`
 
-If you would rather click than type, run one command from the folder where you cloned (or unpacked) Bullet Farm:
+If you would rather click than type, run one command (with Homebrew, `factory setup`; otherwise from the folder where you cloned or unpacked Bullet Farm):
 
 ```bash
 "$BF_HOME/factory/bin/factory" setup

@@ -59,18 +59,19 @@ The watcher also keeps open PRs up to date with `main`, stops runs that have gon
 
 You need `git`, `jq`, `yq` (mikefarah v4), `uv` (`brew install uv`), `gh` (logged in) and `claude` (signed in, with the Linear connector added). The Linear app and its one Keychain item are in the [setup guide](docs/factory/setup.md#linear-setup-and-keys); do that first. Then:
 
-1. Clone this repo, then tell your shell where it is. Add this line to your shell profile (`~/.zprofile` for zsh), with the folder you cloned into, and open a new terminal:
+1. Install Bullet Farm with Homebrew. It installs a release, puts `factory` on your PATH, and installs `gh`, `git`, `jq`, `uv` and `yq` (not Claude Code):
    ```bash
-   export BF_HOME="<folder where you cloned Bullet Farm>"
+   brew install mgreer/bullet-farm/bullet-farm
    ```
-   `BF_HOME` is only for typing commands: the scripts do not read it.
 2. Run setup:
    ```bash
-   "$BF_HOME/factory/bin/factory" setup
+   factory setup
    ```
    It installs the dashboard and opens a setup page that checks the prerequisites, fills the config from your repo, runs `factory init` and then the doctor (details in the [setup guide](docs/factory/setup.md#quick-start-in-the-browser-factory-setup)).
 
-**Prefer the terminal?** From your project's repo (it needs an `origin` on GitHub), run `"$BF_HOME/factory/bin/factory" init`: it asks for each value, writes the config and sets everything up. Then check it with `"$BF_HOME/factory/bin/factory" doctor`. The flags and the details are in the [setup guide](docs/factory/setup.md#quick-start).
+**Working on Bullet Farm itself?** Clone the repo instead: see [CONTRIBUTING.md](CONTRIBUTING.md#set-up). The commands in these docs are written `"$BF_HOME/factory/bin/factory" ...`, which works for a clone and for Homebrew (where `BF_HOME` is `$(brew --prefix)/opt/bullet-farm/libexec`, see [the setup guide](docs/factory/setup.md#where-bullet-farm-is-bf_home)). With Homebrew you can type just `factory`.
+
+**Prefer the terminal?** From your project's repo (it needs an `origin` on GitHub), run `factory init`: it asks for each value, writes the config and sets everything up. Then check it with `factory doctor`. The flags and the details are in the [setup guide](docs/factory/setup.md#quick-start).
 
 ## Your first issue
 
