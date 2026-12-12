@@ -122,7 +122,7 @@ brew upgrade bullet-farm
 factory upgrade
 ```
 
-**Uninstall:** remove the launchd jobs first, then the package. Run each installer with `--uninstall` and, in release mode, `--project`:
+**Uninstall:** remove the launchd jobs first, then the package. With `BF_HOME` set as above, run each installer with `--uninstall` and, in release mode, `--project`:
 
 ```bash
 "$BF_HOME/scripts/install-watcher-gate.sh" --uninstall --project <path to your project's checkout>
