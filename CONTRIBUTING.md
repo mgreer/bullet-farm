@@ -11,7 +11,13 @@ Thanks for helping. Bullet Farm is small and opinionated (macOS, Linear, Claude 
 
 ## Set up
 
-You need a clone of the repo. No `factory.yaml` is needed: the tests and the checks build their own fixtures. (A real `factory.yaml` is per machine and git-ignored.)
+You need a clone of the repo. To run the `"$BF_HOME/..."` commands from the docs against your clone, set `BF_HOME` to the clone's folder (add it to `~/.zprofile`, with your own folder, and open a new terminal; the scripts do not read it):
+
+```bash
+export BF_HOME="<folder where you cloned Bullet Farm>"
+```
+
+Users who only run Bullet Farm install it with Homebrew instead (see the [README](README.md#quick-start)). No `factory.yaml` is needed: the tests and the checks build their own fixtures. (A real `factory.yaml` is per machine and git-ignored.)
 
 | Step | Needs |
 |---|---|
